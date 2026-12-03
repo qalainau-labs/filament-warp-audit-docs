@@ -8,6 +8,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
+### Added
+
+- Restore confirmations warn when the record was changed again after the entry and mark those fields "Changed later".
+- Record timelines show older history in a slide-over, 50 entries at a time, when the panel has no change history page (`auditLogPage(false)`) or the user cannot open it.
+- CSV exports stop above 100,000 history entries with a warning to narrow the filters. Change the limit with `WarpAuditPlugin::make()->exportLimit()`.
+
+### Changed
+
+- History dates follow the current locale when the application uses Filament's default date-time format.
+- Details label the origin of a change "Source" instead of "From", which the date filter also uses. Japanese and Chinese texts no longer put a space between numbers or names and the words around them (`312件`), the same as Filament's own translations; Traditional Chinese uses Taiwan's words for rows and one name for the history.
+- The restore button now reads "Restore previous values", the same words as the restore operation in the history.
+
+### Fixed
+
+- An array in the change history URL filters (for example `?filters[causer_key][value][]=x`) no longer causes a server error; filter values that are not text are ignored.
+- Restoring no longer overwrites an edit someone saved while the restore window was open: the record is read again with a row lock and restoring stops with a warning.
+- CSV exports reload each chunk of 250 entries with one query instead of one query per entry.
+- Operation properties in Details are shown under readable names (`operation_properties` translations, otherwise the key as a headline) instead of the raw key such as `rows`.
+
 ## [1.0.1] - 2026-12-03
 
 ### Fixed

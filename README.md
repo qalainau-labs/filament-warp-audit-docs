@@ -112,11 +112,11 @@ The package includes guidelines and a development skill in `resources/boost`. Se
 
 The plugin registers `Pages\AuditLog`. It shows the date, actor, operation name and row count, event, type, record and a summary of changed fields. Filter by actor, type, event, date range or operation ID. Details show each field's previous and new value, the source and operation properties, with a link to other rows in the operation.
 
-Use `WarpAuditPlugin::make()->auditLogPage(false)` to omit the page.
+Use `WarpAuditPlugin::make()->auditLogPage(false)` to omit the page. The record timeline still offers older history: when the list page is unavailable, **Show older entries** opens a slide-over with 50 older entries at a time. **Load older changes** continues from the last displayed entry. These windows follow the same access and tenant checks and do not offer restoration.
 
 ### Record timeline
 
-![AuditTimeline on an invoice page, listing each change to that record with a Restore the previous values link.](https://raw.githubusercontent.com/qalainau-labs/filament-warp-audit-docs/main/art/timeline.png)
+![AuditTimeline on an invoice page, listing each change to that record with a Restore previous values link.](https://raw.githubusercontent.com/qalainau-labs/filament-warp-audit-docs/main/art/timeline.png)
 
 Place the schema component on a record's view or edit page:
 
@@ -148,11 +148,21 @@ protected function getHeaderActions(): array
 
 ![Confirmation window that shows the current value and the value after restoring before anything is written.](https://raw.githubusercontent.com/qalainau-labs/filament-warp-audit-docs/main/art/restore.png)
 
-Update entries offer **Restore the previous values** when the current user can edit the subject. Confirmation shows the current values and the values to restore. Permissions and tenant ownership are checked again when the action executes. The model is saved with `forceFill()->save()` inside a `warp-audit.restore` operation, which creates a new history entry. Hidden and ignored attributes are excluded again, and so are the primary key, tenant ownership columns and attributes that are not mass assignable (`$fillable` / `$guarded`), so restoring cannot move a record to another tenant or change a column such as `role` that your forms do not let users edit. When nothing restorable is left, the action is not offered. Created or deleted records cannot be restored.
+Update entries offer **Restore previous values** when the current user can edit the subject. Confirmation shows the current values and the values to restore. Permissions and tenant ownership are checked again when the action executes. The model is saved with `forceFill()->save()` inside a `warp-audit.restore` operation, which creates a new history entry. Hidden and ignored attributes are excluded again, and so are the primary key, tenant ownership columns and attributes that are not mass assignable (`$fillable` / `$guarded`), so restoring cannot move a record to another tenant or change a column such as `role` that your forms do not let users edit. When nothing restorable is left, the action is not offered. Created or deleted records cannot be restored.
+
+The confirmation marks fields changed again since the selected entry and warns that restoring will overwrite those later changes. When you submit, the subject is read again with a row lock in a transaction on its connection. If any restorable value changed while the window was open, restoration stops with a warning; reopen the window to review the current values. Empty or missing confirmation fingerprints also stop restoration. Direct calls to `RestoreAuditAction::restore($entry)` remain compatible; pass a second fingerprint argument from `Presenter::fingerprint($entry, $subject)` to enable the same check.
 
 ### CSV
 
-**Export to CSV** streams the current filtered rows with `lazy()` in bounded chunks. Each changed field gets one CSV line. The UTF-8 BOM supports Excel; translated headings follow the current locale. Cells beginning with `=`, `+`, `-` or `@` are prefixed with an apostrophe. Hidden and ignored fields are removed again at export time.
+**Export to CSV** streams the current filtered rows with `lazy()` in bounded chunks. Each changed field gets one CSV line. The UTF-8 BOM supports Excel; translated headings follow the current locale. Cells beginning with `=`, `+`, `-` or `@` are prefixed with an apostrophe. Hidden and ignored fields are removed again at export time. Each chunk reloads up to 250 entries in one tenant-scoped query and skips entries that have disappeared.
+
+Exports allow at most 100,000 history entries (each may produce several CSV lines). If the filtered count exceeds the limit, a warning asks you to narrow the filters and no file is downloaded. Configure the limit per panel:
+
+```php
+WarpAuditPlugin::make()->exportLimit(50000);
+```
+
+`getExportLimit()` returns the configured entry limit. The export confirmation shows this limit.
 
 ## Recording
 
@@ -182,7 +192,7 @@ WarpAudit::operationLabels([
 
 Call `operationLabels()` in a service provider's `boot()`. The names are kept in memory, not in the configuration, so closures work with `php artisan config:cache` and `optimize`.
 
-Each outer `operation()` gets a fresh UUID. Nested operations join the outer operation and keep its name. Properties are stored on its first history row only. On completion or exception, the previous request/job/command context is restored. Ambient writes before and after an explicit operation share their own context.
+Each outer `operation()` gets a fresh UUID. Nested operations join the outer operation and keep its name. Properties are stored on its first history row only. Details shows each property under the translation `warp-audit::audit.operation_properties.<key>` when it exists (publish the package's translations to name your own keys), otherwise as a headline of the key ('batch_id' → 'Batch Id'). On completion or exception, the previous request/job/command context is restored. Ambient writes before and after an explicit operation share their own context.
 
 A package can integrate without requiring Warp Audit:
 
@@ -226,6 +236,12 @@ Field label precedence:
 6. The field name in headline form, dropping a trailing `_id`.
 
 Values use enum casts implementing Filament `HasLabel`, localized booleans, dates in the panel timezone, belongs-to record names, grouped decimal/money amounts, JSON arrays and text limited to 120 characters. Related records for one page are fetched together with `whereIn`; missing relations show the translated deleted-record marker.
+
+History dates use the panel timezone. With Filament's default `M j, Y H:i:s` format, non-English locales use Carbon's `ll LTS` order (for example `2026年12月2日 15:27:00` in Japanese). English keeps the existing format. A format supplied by your app through `Table::configureUsing()` takes precedence:
+
+```php
+Table::configureUsing(fn (Table $table) => $table->defaultDateTimeDisplayFormat('Y-m-d H:i'));
+```
 
 Type names use resource `getModelLabel()`, model `auditLabel()`, `subject_labels`, Warp subject translations by table/class name, then the class name in headline form.
 
@@ -287,7 +303,7 @@ php artisan vendor:publish --tag=filament-warp-audit-config
 
 Default ignored attributes: `password`, `remember_token`, `token`, `token_hash`, `access_token`, `refresh_token`, `secret`, `api_key`, `two_factor_secret`, `two_factor_recovery_codes`. `created_at` and `updated_at` are always ignored.
 
-Panel settings are `auditLogPage(bool)`, `navigationGroup(string|Closure|null)`, `navigationSort(?int)`, `canAccessUsing(Closure)` and `canRestoreUsing(Closure)`.
+Panel settings are `auditLogPage(bool)`, `navigationGroup(string|Closure|null)`, `navigationSort(?int)`, `exportLimit(int)`, `canAccessUsing(Closure)` and `canRestoreUsing(Closure)`.
 
 ## Custom connections
 
