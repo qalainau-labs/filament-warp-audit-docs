@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-03
+
+### Fixed
+
+- `WarpAudit::operationLabels()` with closures, as shown in the README, no longer stops `php artisan config:cache` and `php artisan optimize` ("Call to undefined method Closure::__set_state()"). The names are kept in memory instead of the configuration; `operation_labels` in the config file still works for plain strings.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added

@@ -180,6 +180,8 @@ WarpAudit::operationLabels([
 ]);
 ```
 
+Call `operationLabels()` in a service provider's `boot()`. The names are kept in memory, not in the configuration, so closures work with `php artisan config:cache` and `optimize`.
+
 Each outer `operation()` gets a fresh UUID. Nested operations join the outer operation and keep its name. Properties are stored on its first history row only. On completion or exception, the previous request/job/command context is restored. Ambient writes before and after an explicit operation share their own context.
 
 A package can integrate without requiring Warp Audit:
@@ -280,7 +282,7 @@ php artisan vendor:publish --tag=filament-warp-audit-config
 | `ignored_attribute_suffixes` | `['token', 'secret', 'password']` | Columns ending in one of these are excluded too. |
 | `attribute_labels` | `[]` | Override field labels. |
 | `subject_labels` | `[]` | Model class => type label. |
-| `operation_labels` | `[]` | Operation name => string or closure. |
+| `operation_labels` | `[]` | Operation name => string. For translated names, use `WarpAudit::operationLabels()` with closures in a service provider instead: a closure in a config file stops `php artisan config:cache`. |
 | `keep_days` | `365 * 7` | Retention period in days. |
 
 Default ignored attributes: `password`, `remember_token`, `token`, `token_hash`, `access_token`, `refresh_token`, `secret`, `api_key`, `two_factor_secret`, `two_factor_recovery_codes`. `created_at` and `updated_at` are always ignored.
