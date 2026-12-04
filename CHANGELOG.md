@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-04
+
+### Changed
+
+- Export to CSV shows a notification when the download starts, with the file name and the number of changes, or says that no changes match the filters.
+
+### Fixed
+
+- The history page no longer fails with "Unknown column ''" when a recorded model has a polymorphic `morphTo` reference (`bookable_id`): such ids are shown as values instead of being looked up as a `belongsTo`.
+- Labels in `attribute_labels` and `subject_labels` are translated when they are shown, so a key such as `'取引先'` follows the user's language through the app's JSON translations.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added
