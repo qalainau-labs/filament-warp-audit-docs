@@ -389,6 +389,20 @@ The interface is in English, Japanese, German, French, Spanish, Italian, Brazili
 Before each release, the full test suite runs on PHP 8.3, 8.4 and 8.5 × Laravel 12 and 13 × SQLite, MySQL, MariaDB and PostgreSQL, with each database at its newest and its oldest supported version. A version is released only when every combination passes.
 [See the results for each release](https://github.com/qalainau-labs/filament-warp-audit-docs/tree/main/test-runs).
 
+## Troubleshooting
+
+### `php artisan warp:doctor`
+
+If something does not work after installing or updating, run:
+
+```bash
+php artisan warp:doctor
+```
+
+It checks every Warp plugin in your app at once and changes nothing: the installed versions and whether Filament and Livewire meet each plugin's minimum, whether `php artisan filament:assets` was run after the last update, whether all Warp migrations have run, saved rows that a tenant panel cannot see, and the queue (the `sync` driver, failed Warp jobs). It exits with code 1 when it finds an error, so you can also run it after a deploy. Add `--json` for a machine-readable report. `php artisan about` also shows a short "Warp" section (versions and assets).
+
+When you contact support, please paste the output.
+
 ## Support
 
 Questions before or after buying: [warpui.com/support](https://warpui.com/support?plugin=audit).
@@ -400,3 +414,45 @@ Warp Audit is a commercial plugin. See [LICENSE.md](LICENSE.md).
 ## More from Warp
 
 Explore the [Warp Filament plugins](https://warpui.com).
+
+## Other audit packages (owen-it, spatie)
+
+During a grouped write, Warp adds hidden Laravel Context under `warp_change`:
+`['id' => string (UUID), 'source' => string, 'meta' => array]`. Metadata contains
+only scalars, null, and lists of scalars or null. The context is available while
+the operation runs, including model events, and is removed in `finally` even if
+it throws. Nested operations keep the outer operation's ID and source.
+No audit dependency is required; without a listener, this does not change your
+records or the interface.
+
+For **owen-it/laravel-auditing**, add this method to your Auditable model:
+
+```php
+public function generateTags(): array
+{
+    $change = \Illuminate\Support\Facades\Context::getHidden('warp_change');
+
+    return $change ? ['warp:'.$change['source'], 'warp-change:'.$change['id']] : [];
+}
+```
+
+For **spatie/laravel-activitylog**, add this listener in `AppServiceProvider::boot()`:
+
+```php
+\Spatie\Activitylog\Models\Activity::saving(function ($activity) {
+    if ($change = \Illuminate\Support\Facades\Context::getHidden('warp_change')) {
+        $activity->batch_uuid ??= $change['id'];
+        $activity->properties = $activity->properties->put('warp', $change);
+    }
+});
+```
+
+Laravel also copies hidden Context to queued jobs dispatched inside the operation.
+When Warp Audit is installed, the same ID is used for its `operation_key`.
+
+All 16 existing integration points listed in `audit/docs/integration-points.md`
+use `AuditOperation` and expose this context. Table paste/fill and Shift auto-fill
+add three more. Wrap a new integration in `AuditOperation::run(...)` to expose it.
+Sources include `warp-table.paste`, `warp-table.fill`, `warp-sheet.save`,
+`warp-import.run`, `warp-import.undo`, `warp-shift.save`, `warp-shift.publish`,
+`warp-shift.auto-fill`, and the other names in the integration table.
